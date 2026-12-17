@@ -102,6 +102,11 @@
       const refreshButton = document.getElementById('refresh-button');
       const bookmarkExistsHint = document.querySelector('.form-input-hint.bookmark-exists');
       const editedBookmarkId = parseInt('{{ form.instance.id|default:0 }}');
+      // Fields explicitly supplied as URL query parameters by the user (e.g.
+      // from the bookmarklet). The existing-bookmark prefill below must not
+      // overwrite these, so that a URL which is already bookmarked still
+      // accepts new title/description/notes/tags.
+      const prefilledFields = new Set({{ form.prefilled_fields_json|safe }});
       let isTitleModified = !!titleInput.value;
       let isDescriptionModified = !!descriptionInput.value;
 
@@ -152,11 +157,19 @@
               const tagsInput = document.getElementById('{{ form.tag_string.id_for_label }}');
 
               bookmarkExistsHint.style['display'] = 'block';
-              notesDetails.open = !!existingBookmark.notes;
-              updateInput(titleInput, existingBookmark.title);
-              updateInput(descriptionInput, existingBookmark.description);
-              updateInput(notesInput, existingBookmark.notes);
-              updateInput(tagsInput, existingBookmark.tag_names.join(" "));
+              notesDetails.open = notesDetails.open || !!existingBookmark.notes;
+              if (!prefilledFields.has('title')) {
+                updateInput(titleInput, existingBookmark.title);
+              }
+              if (!prefilledFields.has('description')) {
+                updateInput(descriptionInput, existingBookmark.description);
+              }
+              if (!prefilledFields.has('notes')) {
+                updateInput(notesInput, existingBookmark.notes);
+              }
+              if (!prefilledFields.has('tag_string')) {
+                updateInput(tagsInput, existingBookmark.tag_names.join(" "));
+              }
               updateCheckbox(unreadCheckbox, existingBookmark.unread);
               updateCheckbox(sharedCheckbox, existingBookmark.shared);
             } else {

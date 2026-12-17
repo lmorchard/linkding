@@ -1,3 +1,5 @@
+import json
+
 from django import forms
 from django.contrib.auth.models import User
 from django.db import models
@@ -75,6 +77,26 @@ class BookmarkForm(forms.ModelForm):
         super().__init__(
             data, instance=instance, initial=initial, error_class=FormErrorList
         )
+
+        # Fields the user explicitly supplied as URL query parameters when
+        # creating a bookmark (e.g. from the bookmarklet). These take
+        # precedence over an existing bookmark's values: the JS prefill in
+        # form.html must not clobber them, otherwise a URL that is already
+        # bookmarked would silently drop the new title/description/notes/tags.
+        self.prefilled_fields = set()
+        if instance is None and request.method == "GET":
+            for field, param in (
+                ("title", "title"),
+                ("description", "description"),
+                ("notes", "notes"),
+                ("tag_string", "tags"),
+            ):
+                if request.GET.get(param):
+                    self.prefilled_fields.add(field)
+
+    @property
+    def prefilled_fields_json(self):
+        return json.dumps(sorted(self.prefilled_fields))
 
     @property
     def is_auto_close(self):

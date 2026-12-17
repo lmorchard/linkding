@@ -126,6 +126,37 @@ class BookmarkFormE2ETestCase(LinkdingE2ETestCase):
             state="hidden", timeout=2000
         )
 
+    def test_url_parameters_should_not_be_overwritten_by_existing_bookmark(self):
+        existing_bookmark = self.setup_bookmark(
+            url="https://example.com",
+            title="Existing title",
+            description="Existing description",
+            notes="Existing notes",
+            tags=[self.setup_tag(name="tag1"), self.setup_tag(name="tag2")],
+        )
+
+        # Open the form with URL parameters, as a bookmarklet would, for a URL
+        # that is already bookmarked for the reading list.
+        page = self.open(
+            reverse("linkding:bookmarks.new")
+            + f"?url={existing_bookmark.url}"
+            + "&title=New%20title"
+            + "&description=New%20description"
+            + "&notes=New%20notes"
+            + "&tags=newtag"
+        )
+
+        # Already bookmarked hint should be visible
+        page.get_by_text("This URL is already bookmarked.").wait_for(timeout=2000)
+
+        # The URL parameter values must win over the existing bookmark's values
+        self.assertEqual("New title", page.get_by_label("Title").input_value())
+        self.assertEqual(
+            "New description", page.get_by_label("Description").input_value()
+        )
+        self.assertEqual("New notes", page.get_by_label("Notes").input_value())
+        self.assertEqual("newtag", page.get_by_label("Tags").input_value())
+
     def test_enter_url_of_existing_bookmark_should_show_notes(self):
         bookmark = self.setup_bookmark(
             notes="Existing notes", description="Existing description"

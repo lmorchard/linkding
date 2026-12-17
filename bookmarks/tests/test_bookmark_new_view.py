@@ -147,6 +147,56 @@ class BookmarkNewViewTestCase(TestCase, BookmarkFactoryMixin):
             html,
         )
 
+    def test_should_track_prefilled_fields_from_url_parameters(self):
+        response = self.client.get(
+            reverse("linkding:bookmarks.new")
+            + "?url=http://example.com"
+            + "&title=Example%20Title"
+            + "&tags=tag1%20tag2"
+        )
+        html = response.content.decode()
+
+        # The bookmarklet-supplied fields must be exposed to the JS so it does
+        # not overwrite them with an existing bookmark's values.
+        self.assertIn(
+            'const prefilledFields = new Set(["tag_string", "title"]);',
+            html,
+        )
+
+    def test_should_track_all_prefilled_fields_from_url_parameters(self):
+        response = self.client.get(
+            reverse("linkding:bookmarks.new")
+            + "?url=http://example.com"
+            + "&title=Example%20Title"
+            + "&description=Example%20Description"
+            + "&notes=Example%20Notes"
+            + "&tags=tag1%20tag2"
+        )
+        html = response.content.decode()
+
+        self.assertIn(
+            'const prefilledFields = new Set(["description", "notes", "tag_string", "title"]);',
+            html,
+        )
+
+    def test_should_not_track_any_prefilled_fields_without_url_parameters(self):
+        response = self.client.get(reverse("linkding:bookmarks.new"))
+        html = response.content.decode()
+
+        self.assertIn("const prefilledFields = new Set([]);", html)
+
+    def test_should_not_track_prefilled_fields_when_editing_existing_bookmark(self):
+        bookmark = self.setup_bookmark()
+        response = self.client.get(
+            reverse("linkding:bookmarks.edit", args=[bookmark.id])
+            + "?title=Example%20Title"
+        )
+        html = response.content.decode()
+
+        # Query parameters only apply when creating a bookmark; when editing,
+        # no field should be treated as bookmarklet-supplied.
+        self.assertIn("const prefilledFields = new Set([]);", html)
+
     def test_should_enable_auto_close_when_specified_in_url_parameter(self):
         response = self.client.get(reverse("linkding:bookmarks.new") + "?auto_close")
         html = response.content.decode()
